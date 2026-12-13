@@ -8,8 +8,8 @@ Interleave strategies:
   ``"round_robin"``   — strict chess / shogi / chess / shogi alternation.
   ``"weighted"``      — each step draws a game ~ Bernoulli(p_shogi).
 
-Both game iterators are independent: when one epoch ends the other keeps
-going, so unequal dataset sizes never cause a stall.
+Each game has its own iterator. Joint iteration stops when the next selected
+iterator is exhausted. Supply repeating iterators for continuous training.
 """
 
 from __future__ import annotations
@@ -74,9 +74,8 @@ def _shogi_batch_to_joint(batch: ShogiBatch) -> JointBatch:
 class JointLoader:
     """Yields interleaved chess and shogi batches for joint distillation.
 
-    Each game keeps its own independent iterator so unequal epoch lengths
-    never block progress: when one iterator is exhausted it wraps around
-    automatically (callers typically pass infinite generators anyway).
+    A finite iterator is never rewound. As soon as the selected game has no
+    next batch, iteration stops without consuming the other game's remainder.
 
     Args:
         chess_loader:   An iterator that yields ``ChessBatch`` objects.
@@ -110,26 +109,6 @@ class JointLoader:
             raise ValueError("weights must be positive")
         self._p_shogi: float = weights[1] / total
         self._seed = seed
-
-    # ------------------------------------------------------------------
-    # Internal helpers
-    # ------------------------------------------------------------------
-
-    def _chess_iter(self) -> Iterator[ChessBatch]:
-        """Wrapping iterator over the chess loader (handles StopIteration)."""
-        while True:
-            for batch in self._chess_loader:
-                yield batch
-            # If the underlying loader is finite, start over.
-            # For infinite generators this branch is never reached.
-            break
-
-    def _shogi_iter(self) -> Iterator[ShogiBatch]:
-        """Wrapping iterator over the shogi loader (handles StopIteration)."""
-        while True:
-            for batch in self._shogi_loader:
-                yield batch
-            break
 
     # ------------------------------------------------------------------
     # Public iterator

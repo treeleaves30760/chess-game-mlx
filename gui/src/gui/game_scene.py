@@ -517,10 +517,7 @@ class GameScene:
         self.screen.fill(theme.window_bg)
 
         # Board
-        if isinstance(self._board_renderer, ChessBoardRenderer):
-            self._board_renderer.board = self._controller.board
-        else:
-            self._board_renderer.board = self._controller.board
+        self._board_renderer.board = self._controller.board
         self._board_renderer.render()
 
         # Chess promotion overlay (drawn last so it's on top)
